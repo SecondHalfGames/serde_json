@@ -8,7 +8,6 @@ use alloc::string::ToString;
 use alloc::vec::Vec;
 use core::fmt::{self, Display};
 use core::hint;
-use core::num::FpCategory;
 use core::str;
 use serde::ser::{self, Impossible, Serialize};
 
@@ -153,30 +152,36 @@ where
 
     #[inline]
     fn serialize_f32(self, value: f32) -> Result<()> {
-        match value.classify() {
-            FpCategory::Nan | FpCategory::Infinite => self
-                .formatter
-                .write_null(&mut self.writer)
-                .map_err(Error::io),
-            _ => self
-                .formatter
-                .write_f32(&mut self.writer, value)
-                .map_err(Error::io),
-        }
+        let value = match (
+            value.is_nan(),
+            value.is_infinite(),
+            value.is_sign_positive(),
+        ) {
+            (true, _, _) => 0.0,
+            (false, true, true) => f32::MAX,
+            (false, true, false) => f32::MIN,
+            _ => value,
+        };
+        self.formatter
+            .write_f32(&mut self.writer, value)
+            .map_err(Error::io)
     }
 
     #[inline]
     fn serialize_f64(self, value: f64) -> Result<()> {
-        match value.classify() {
-            FpCategory::Nan | FpCategory::Infinite => self
-                .formatter
-                .write_null(&mut self.writer)
-                .map_err(Error::io),
-            _ => self
-                .formatter
-                .write_f64(&mut self.writer, value)
-                .map_err(Error::io),
-        }
+        let value = match (
+            value.is_nan(),
+            value.is_infinite(),
+            value.is_sign_positive(),
+        ) {
+            (true, _, _) => 0.0,
+            (false, true, true) => f64::MAX,
+            (false, true, false) => f64::MIN,
+            _ => value,
+        };
+        self.formatter
+            .write_f64(&mut self.writer, value)
+            .map_err(Error::io)
     }
 
     #[inline]
